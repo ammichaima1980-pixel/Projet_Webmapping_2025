@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Calcul Superficie - Régions Maroc</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+        }
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+            color: #34495e;
+        }
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 5px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin-top: 25px;
+            font-size: 18px;
+            font-weight: bold;
+            padding: 15px;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        #result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 8px;
+            display: none;
+        }
+        .success {
+            background: #d4edda;
+            border: 2px solid #28a745;
+            display: block;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #dc3545;
+            display: block;
+        }
+        .result-big {
+            font-size: 32px;
+            font-weight: bold;
+            color: #28a745;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .result-item {
+            margin: 10px 0;
+            padding: 12px;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+        .info-box {
+            background: #e7f3ff;
+            border: 2px solid #2196F3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📐 Calcul de Superficie - Régions du Maroc</h1>
+        
+        <div class="info-box">
+            <strong>📌 Régions disponibles :</strong><br>
+            1-Tanger | 2-Oriental | 3-Fès-Meknès | 4-Rabat-Salé | 5-Béni Mellal<br>
+            6-Casablanca-Settat | 7-Marrakech | 8-Drâa | 9-Souss-Massa<br>
+            10-Guelmim | 11-Laâyoune | 12-Dakhla
+        </div>
+        
+        <label>Code de la région (ex: 2 pour Oriental, laissez vide pour toutes) :</label>
+        <input type="text" id="filter_value" value="2" placeholder="Entrez le code ou laissez vide">
+        
+        <button onclick="calculerSuperficie()">🚀 CALCULER LA SUPERFICIE</button>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        async function calculerSuperficie() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            resultDiv.textContent = '⏳ Calcul en cours...';
+            resultDiv.className = '';
+            
+            const filterValue = document.getElementById('filter_value').value.trim();
+            
+            try {
+                let url = 'http://127.0.0.1:5000/wps?service=WPS&request=Execute&identifier=superficie_agricole_local&DataInputs=shapefile_name=populaion_region;filter_field=CODE_REGIO';
+                
+                if (filterValue) {
+                    url += `;filter_value=${encodeURIComponent(filterValue)}`;
+                }
+                
+                const response = await fetch(url);
+                const xmlText = await response.text();
+                
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+                const literalData = xmlDoc.getElementsByTagName('wps:LiteralData')[0];
+                
+                if (literalData) {
+                    const jsonResult = JSON.parse(literalData.textContent);
+                    
+                    resultDiv.className = 'success';
+                    resultDiv.innerHTML = `
+                        <h3>✅ Résultat :</h3>
+                        <div class="result-big">📏 ${jsonResult.superficie_km2.toLocaleString('fr-FR')} km²</div>
+                        <div class="result-item"><strong>En hectares :</strong> ${jsonResult.superficie_hectares.toLocaleString('fr-FR')} ha</div>
+                        <div class="result-item"><strong>Région(s) :</strong> ${jsonResult.regions.join(', ')}</div>
+                        <div class="result-item"><strong>Nombre :</strong> ${jsonResult.nombre_regions}</div>
+                        <div class="result-item"><strong>Filtre :</strong> ${jsonResult.filtre}</div>
+                    `;
+                } else {
+                    const exceptionText = xmlDoc.getElementsByTagName('ows:ExceptionText')[0];
+                    resultDiv.className = 'error';
+                    resultDiv.textContent = '❌ Erreur : ' + (exceptionText ? exceptionText.textContent : 'Vérifiez que le fichier shapefile est dans data/shapefiles/');
+                }
+            } catch (error) {
+                resultDiv.className = 'error';
+                resultDiv.style.display = 'block';
+                resultDiv.textContent = '❌ Erreur : ' + error.message + '\n\nVérifiez que :\n1. Le serveur est démarré\n2. Le fichier populaion_region.shp est dans data/shapefiles/';
+            }
+        }
+    </script>
+</body>
+</html>

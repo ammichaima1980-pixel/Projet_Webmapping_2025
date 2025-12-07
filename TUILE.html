@@ -1,0 +1,828 @@
+<!DOCTYPE html> 
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Carte interactive de température – Maroc</title>
+
+  <!-- OpenLayers -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@latest/ol.css">
+  <script src="https://cdn.jsdelivr.net/npm/ol@latest/dist/ol.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+    }
+
+    .app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      color: #0f172a;
+    }
+
+    
+    /* ---------- SIDEBAR ---------- */
+    .sidebar {
+      width: 320px;
+      background: linear-gradient(180deg, #020617 0%, #020617 20%, #0f172a 100%);
+      color: #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #1f2937;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid #1f2937;
+    }
+    .logo-pill {
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
+      background: radial-gradient(circle at 0% 0%, #f97316, #ec4899, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+    .sidebar-title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sidebar-title-main {
+      font-weight: 700;
+      font-size: 17px;
+      line-height: 1.2;
+    }
+    .sidebar-title-sub {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    .section {
+      margin: 14px 14px 0 14px;
+      background: #020617;
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 25px rgba(15,23,42,0.85);
+      border: 1px solid #111827;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #e5e7eb;
+    }
+    .section-title i {
+      font-style: normal;
+      font-size: 15px;
+    }
+
+    .section label {
+      font-size: 12px;
+      display: block;
+      margin-bottom: 4px;
+      color: #9ca3af;
+    }
+    .section select,
+    .section input[type="date"] {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #e5e7eb;
+      font-size: 13px;
+      outline: none;
+    }
+    .section select:focus,
+    .section input[type="date"]:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 1px rgba(59,130,246,0.7);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.05s ease, box-shadow 0.1s ease, background 0.1s ease;
+    }
+    .btn-green {
+      background: #10b981;
+      color: #022c22;
+      box-shadow: 0 4px 14px rgba(16,185,129,0.6);
+    }
+    .btn-green:hover { background: #22c55e; }
+    .btn-gray {
+      background: #111827;
+      color: #e5e7eb;
+      border: 1px solid #1f2937;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .toggle-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .toggle {
+      flex: 1;
+      padding: 7px 8px;
+      border-radius: 999px;
+      border: 1px solid #1f2937;
+      font-size: 12px;
+      cursor: pointer;
+      text-align: center;
+      background: #020617;
+      color: #9ca3af;
+    }
+    .toggle.active {
+      background: #3b82f6;
+      border-color: #60a5fa;
+      color: white;
+      box-shadow: 0 4px 14px rgba(59,130,246,0.6);
+    }
+
+    .sidebar-footer {
+      margin: 14px;
+      margin-top: auto;
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    /* ---------- CONTRÔLES VIDÉO ---------- */
+    .panel {
+      margin: 14px 14px 0 14px;
+      background: #020617;
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 25px rgba(15,23,42,0.85);
+      border: 1px solid #111827;
+    }
+    .panel label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e5e7eb;
+      margin-bottom: 10px;
+      display: block;
+    }
+    .panel button {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #111827;
+      color: #e5e7eb;
+      border: 1px solid #1f2937;
+      margin-right: 5px;
+      transition: all 0.15s ease;
+    }
+    .panel button:hover {
+      background: #1f2937;
+      transform: translateY(-1px);
+    }
+    .small-label {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-right: 8px;
+    }
+    #speedLabel {
+      color: #10b981;
+      font-weight: 600;
+    }
+    #speedSlider {
+      width: 100%;
+      margin-top: 6px;
+    }
+
+    /* ---------- MAP CONTAINER ---------- */
+    .map-wrapper {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: #0b1120;
+    }
+    .map-toolbar {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 1000;
+      display: flex;
+      gap: 8px;
+    }
+    .toolbar-btn {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(15,23,42,0.9);
+      color: #e5e7eb;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .toolbar-btn:hover {
+      background: rgba(30,64,175,0.95);
+    }
+    .toolbar-btn i { font-style: normal; }
+
+    #map {
+      flex: 1;
+      cursor: crosshair;
+    }
+
+    #timeLabelFloating {
+      position: absolute;
+      left: 50%;
+      top: 12px;
+      transform: translateX(-50%);
+      background: rgba(15,23,42,0.9);
+      color: #e5e7eb;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.8);
+      z-index: 1000;
+    }
+
+    /* ========== POPUP TEMPÉRATURE ========== */
+    .ol-popup {
+      position: absolute;
+      background: linear-gradient(135deg, rgba(15,23,42,0.98), rgba(30,41,59,0.98));
+      border: 2px solid #3b82f6;
+      border-radius: 16px;
+      padding: 16px 20px;
+      bottom: 12px;
+      left: -50px;
+      min-width: 240px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+      z-index: 999;
+      backdrop-filter: blur(10px);
+    }
+    .ol-popup:after, .ol-popup:before {
+      top: 100%;
+      border: solid transparent;
+      content: " ";
+      height: 0;
+      width: 0;
+      position: absolute;
+      pointer-events: none;
+    }
+    .ol-popup:after {
+      border-top-color: rgba(15,23,42,0.98);
+      border-width: 10px;
+      left: 48px;
+      margin-left: -10px;
+    }
+    .ol-popup:before {
+      border-top-color: #3b82f6;
+      border-width: 12px;
+      left: 48px;
+      margin-left: -12px;
+    }
+    .ol-popup-closer {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      cursor: pointer;
+      color: #94a3b8;
+      font-size: 18px;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+    .ol-popup-closer:hover {
+      color: #f87171;
+      transform: scale(1.2);
+    }
+    .popup-content {
+      color: #e5e7eb;
+    }
+    .popup-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 12px;
+      color: #60a5fa;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .popup-temp {
+      font-size: 42px;
+      font-weight: 800;
+      margin: 12px 0;
+      text-align: center;
+      background: linear-gradient(135deg, #10b981, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 2px 10px rgba(16,185,129,0.3);
+    }
+    .popup-info {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+    .popup-coords {
+      background: rgba(59,130,246,0.1);
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin-top: 8px;
+      font-size: 11px;
+      border-left: 3px solid #3b82f6;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ---------- SIDEBAR ---------- -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-pill">🌡️</div>
+      <div class="sidebar-title">
+        <div class="sidebar-title-main">
+          Carte Interactive de<br>Température du Maroc
+        </div>
+        <div class="sidebar-title-sub">
+          Données ERA5 – TuilesGeoServer
+        </div>
+      </div>
+    </div>
+
+    <!-- Sélection du mois -->
+    <div class="section">
+      <div class="section-title">
+        <i>📅</i> Sélection du Mois
+      </div>
+      <label for="monthSelect">Mois</label>
+      <select id="monthSelect"></select>
+
+      <div class="btn-row">
+        <button class="btn btn-gray" id="prevMonthBtn">◀ Mois précédent</button>
+        <button class="btn btn-green" id="nextMonthBtn">Mois suivant ▶</button>
+      </div>
+    </div>
+
+    <!-- Contrôles "vidéo" -->
+    <div class="panel">
+        <label>Contrôles de visualisation (style vidéo) :</label>
+        <button id="prevDayBtn">⏮ Jour précédent</button>
+        <button id="playBtn">▶ Play</button>
+        <button id="pauseBtn">⏸ Pause</button>
+        <button id="nextDayBtn">⏭ Jour suivant</button>
+
+        <div style="margin-top:10px;">
+            <span class="small-label">Vitesse de lecture : <span id="speedLabel">2.0 img/s</span></span>
+            <input type="range" id="speedSlider" min="0.5" max="10" step="0.5" value="2" />
+        </div>
+    </div>
+
+    <!-- Région -->
+    <div class="section">
+      <div class="section-title">
+        <i>📍</i> Sélection de Région
+      </div>
+      <label for="regionSelect">Région</label>
+      <select id="regionSelect">
+        <option value="all">Toutes les régions</option>
+        <option value="nord">Nord</option>
+        <option value="centre">Centre</option>
+        <option value="sud">Sud</option>
+      </select>
+    </div>
+
+    <!-- Fond de carte -->
+    <div class="section">
+      <div class="section-title">
+        <i>🗺️</i> Fond de Carte
+      </div>
+      <div class="toggle-group">
+        <button class="toggle active" id="basemapStandard">Standard</button>
+        <button class="toggle" id="basemapSatellite">Satellite</button>
+      </div>
+    </div>
+
+    <!-- Mode d'affichage -->
+    <div class="section">
+      <div class="section-title">
+        <i>📊</i> Mode d'Affichage
+      </div>
+      <div class="toggle-group">
+        <button class="toggle active" id="modeCarte">Carte régionale</button>
+        <button class="toggle" id="modeHeatmap">Heatmap</button>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      💡 Astuce : Cliquez sur la carte pour obtenir la température à un point précis.
+    </div>
+  </aside>
+
+  <!-- ---------- MAP PART ---------- -->
+  <div class="map-wrapper">
+    <div id="timeLabelFloating">Date : —</div>
+
+    <div class="map-toolbar">
+      <button class="toolbar-btn" id="btnFullScreen"><i>⛶</i> Plein écran</button>
+      <button class="toolbar-btn" id="btnExport"><i>⬇</i> Exporter</button>
+      <button class="toolbar-btn" id="btnHome"><i>🏠</i> Vue d'ensemble</button>
+    </div>
+
+    <div id="map"></div>
+    
+    <!-- Popup pour afficher la température -->
+    <div id="popup" class="ol-popup">
+      <a href="#" id="popup-closer" class="ol-popup-closer">×</a>
+      <div id="popup-content" class="popup-content"></div>
+    </div>
+  </div>
+</div>
+
+<script type="text/javascript">
+  // ======== TEMPS (on prend le 15 de chaque mois 2024) ========
+  const months = [
+    { value: 0, label: 'Janvier 2024',  date: new Date('2024-01-15T00:00:00Z') },
+    { value: 1, label: 'Février 2024',  date: new Date('2024-02-15T00:00:00Z') },
+    { value: 2, label: 'Mars 2024',     date: new Date('2024-03-15T00:00:00Z') },
+    { value: 3, label: 'Avril 2024',    date: new Date('2024-04-15T00:00:00Z') },
+    { value: 4, label: 'Mai 2024',      date: new Date('2024-05-15T00:00:00Z') },
+    { value: 5, label: 'Juin 2024',     date: new Date('2024-06-15T00:00:00Z') },
+    { value: 6, label: 'Juillet 2024',  date: new Date('2024-07-15T00:00:00Z') },
+    { value: 7, label: 'Août 2024',     date: new Date('2024-08-15T00:00:00Z') },
+    { value: 8, label: 'Septembre 2024',date: new Date('2024-09-15T00:00:00Z') },
+    { value: 9, label: 'Octobre 2024',  date: new Date('2024-10-15T00:00:00Z') },
+    { value:10, label: 'Novembre 2024', date: new Date('2024-11-15T00:00:00Z') },
+    { value:11, label: 'Décembre 2024', date: new Date('2024-12-15T00:00:00Z') }
+  ];
+
+  const monthSelect = document.getElementById('monthSelect');
+  months.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.value;
+    opt.textContent = m.label;
+    monthSelect.appendChild(opt);
+  });
+  monthSelect.value = "0";
+
+  function formatTimeForWMS(date) {
+    const iso = date.toISOString();
+    return iso.split('T')[0] + 'T00:00:00.000Z';
+  }
+  function humanDate(date) {
+    return date.toISOString().substring(0, 10);
+  }
+
+  // ======== FONDS DE CARTE ========
+  const osmLayer = new ol.layer.Tile({
+    source: new ol.source.OSM(),
+    visible: true
+  });
+
+  const esriSatLayer = new ol.layer.Tile({
+    source: new ol.source.XYZ({
+      attributions: 'Tiles © Esri',
+      url: 'https://services.arcgisonline.com/ArcGIS/rest/services/' +
+           'World_Imagery/MapServer/tile/{z}/{y}/{x}'
+    }),
+    visible: false
+  });
+
+  // ------------------- TILE WMS (REMPLACE ImageWMS) -------------------
+const wmsSource = new ol.source.TileWMS({
+  url: "http://localhost:8080/geoserver/climatproject/wms",
+  params: {
+    LAYERS: "T2MCLIP",
+    FORMAT: "image/png",
+    TRANSPARENT: "true",
+    VERSION: "1.1.1"
+  },
+  serverType: "geoserver",
+  transition: 0
+});
+
+const wmsLayer = new ol.layer.Tile({
+  source: wmsSource,
+  opacity: 0.75
+});
+
+
+  // ======== POPUP OVERLAY ========
+  const container = document.getElementById('popup');
+  const content = document.getElementById('popup-content');
+  const closer = document.getElementById('popup-closer');
+
+  const overlay = new ol.Overlay({
+    element: container,
+    autoPan: true,
+    autoPanAnimation: {
+      duration: 250
+    }
+  });
+
+  closer.onclick = function() {
+    overlay.setPosition(undefined);
+    closer.blur();
+    return false;
+  };
+
+  // ======== MAP ========
+  const map = new ol.Map({
+    target: 'map',
+    layers: [osmLayer, esriSatLayer, wmsLayer],
+    overlays: [overlay],
+    view: new ol.View({
+      center: ol.proj.fromLonLat([-7, 30]),
+      zoom: 3.8
+    })
+  });
+
+  const timeLabelFloating = document.getElementById('timeLabelFloating');
+  function updateTimeFromMonthIndex(idx) {
+    const m = months[idx];
+    const d = m.date;
+    wmsSource.updateParams({ TIME: formatTimeForWMS(d) });
+    timeLabelFloating.textContent = 'Mois : ' + m.label + ' – Date WMS : ' + humanDate(d);
+  }
+  updateTimeFromMonthIndex(0);
+
+  // ======== CLIC SUR LA CARTE POUR AFFICHER LA TEMPÉRATURE ========
+  map.on('singleclick', function(evt) {
+    const viewResolution = map.getView().getResolution();
+    const coordinate = evt.coordinate;
+    
+    const url = wmsSource.getFeatureInfoUrl(
+      coordinate,
+      viewResolution,
+      'EPSG:3857',
+      {
+        'INFO_FORMAT': 'application/json',
+        'FEATURE_COUNT': 1
+      }
+    );
+
+    if (url) {
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          console.log('Données reçues:', data);
+          
+          if (data.features && data.features.length > 0) {
+            const properties = data.features[0].properties;
+            
+            // Essayer différents noms de propriétés
+            const tempKelvin = properties.GRAY_INDEX || 
+                              properties.value || 
+                              properties.t2m || 
+                              properties.temperature ||
+                              properties.temp;
+            
+            if (tempKelvin !== undefined && tempKelvin !== null && tempKelvin > 0) {
+              const tempCelsius = (tempKelvin - 273.15).toFixed(1);
+              const lonLat = ol.proj.toLonLat(coordinate);
+              
+              // Déterminer l'icône selon la température
+              let tempIcon = '🌡️';
+              if (tempCelsius < 10) tempIcon = '❄️';
+              else if (tempCelsius > 30) tempIcon = '🔥';
+              else if (tempCelsius > 20) tempIcon = '☀️';
+              
+              content.innerHTML = `
+                <div class="popup-title">${tempIcon} Température Locale</div>
+                <div class="popup-temp">${tempCelsius}°C</div>
+                <div class="popup-info">
+                  📅 ${months[monthSelect.value].label}<br>
+                  🕒 Données ERA5 - 2m au-dessus du sol
+                </div>
+                <div class="popup-coords">
+                  📍 ${lonLat[1].toFixed(4)}°N, ${Math.abs(lonLat[0]).toFixed(4)}°W
+                </div>
+              `;
+              overlay.setPosition(coordinate);
+            } else {
+              content.innerHTML = `
+                <div class="popup-title">⚠️ Aucune Donnée</div>
+                <div class="popup-info">
+                  Pas de données de température disponibles pour ce point.<br>
+                  Essayez de cliquer sur une zone colorée de la carte.
+                </div>
+              `;
+              overlay.setPosition(coordinate);
+            }
+          } else {
+            content.innerHTML = `
+              <div class="popup-title">❌ Hors Zone</div>
+              <div class="popup-info">
+                Ce point est en dehors de la zone de couverture des données.<br>
+                Cliquez sur le Maroc pour obtenir la température.
+              </div>
+            `;
+            overlay.setPosition(coordinate);
+          }
+        })
+        .catch(error => {
+          console.error('Erreur GetFeatureInfo:', error);
+          content.innerHTML = `
+            <div class="popup-title">❌ Erreur</div>
+            <div class="popup-info">
+              Impossible de récupérer les données de température.<br>
+              Vérifiez que GeoServer est accessible.
+            </div>
+          `;
+          overlay.setPosition(coordinate);
+        });
+    }
+  });
+
+  // Changer le curseur au survol de la couche WMS
+  map.on('pointermove', function(evt) {
+    if (evt.dragging) {
+      return;
+    }
+    const pixel = map.getEventPixel(evt.originalEvent);
+    const hit = map.forEachLayerAtPixel(pixel, function(layer) {
+      return layer === wmsLayer;
+    });
+    map.getTargetElement().style.cursor = hit ? 'pointer' : 'crosshair';
+  });
+
+  // ======== CONTROLES MOIS ========
+  document.getElementById('prevMonthBtn').addEventListener('click', () => {
+    let idx = parseInt(monthSelect.value, 10);
+    idx = (idx - 1 + months.length) % months.length;
+    monthSelect.value = String(idx);
+    updateTimeFromMonthIndex(idx);
+  });
+
+  document.getElementById('nextMonthBtn').addEventListener('click', () => {
+    let idx = parseInt(monthSelect.value, 10);
+    idx = (idx + 1) % months.length;
+    monthSelect.value = String(idx);
+    updateTimeFromMonthIndex(idx);
+  });
+
+  monthSelect.addEventListener('change', () => {
+    const idx = parseInt(monthSelect.value, 10);
+    updateTimeFromMonthIndex(idx);
+  });
+
+  // ======== CONTRÔLES VIDÉO ========
+  let playInterval = null;
+  let playbackSpeed = 2.0;
+
+  document.getElementById('prevDayBtn').addEventListener('click', () => {
+    let idx = parseInt(monthSelect.value, 10);
+    idx = (idx - 1 + months.length) % months.length;
+    monthSelect.value = String(idx);
+    updateTimeFromMonthIndex(idx);
+  });
+
+  document.getElementById('nextDayBtn').addEventListener('click', () => {
+    let idx = parseInt(monthSelect.value, 10);
+    idx = (idx + 1) % months.length;
+    monthSelect.value = String(idx);
+    updateTimeFromMonthIndex(idx);
+  });
+
+  document.getElementById('playBtn').addEventListener('click', () => {
+    if (playInterval) return;
+    playInterval = setInterval(() => {
+      let idx = parseInt(monthSelect.value, 10);
+      idx = (idx + 1) % months.length;
+      monthSelect.value = String(idx);
+      updateTimeFromMonthIndex(idx);
+    }, 1000 / playbackSpeed);
+  });
+
+  document.getElementById('pauseBtn').addEventListener('click', () => {
+    if (playInterval) {
+      clearInterval(playInterval);
+      playInterval = null;
+    }
+  });
+
+  document.getElementById('speedSlider').addEventListener('input', (e) => {
+    playbackSpeed = parseFloat(e.target.value);
+    document.getElementById('speedLabel').textContent = playbackSpeed.toFixed(1) + ' img/s';
+    
+    if (playInterval) {
+      clearInterval(playInterval);
+      playInterval = setInterval(() => {
+        let idx = parseInt(monthSelect.value, 10);
+        idx = (idx + 1) % months.length;
+        monthSelect.value = String(idx);
+        updateTimeFromMonthIndex(idx);
+      }, 1000 / playbackSpeed);
+    }
+  });
+
+  // ======== REGION ========
+  document.getElementById('regionSelect').addEventListener('change', e => {
+    const val = e.target.value;
+    const view = map.getView();
+    if (val === 'nord') {
+      view.animate({center: ol.proj.fromLonLat([-6, 34]), zoom: 7, duration: 600});
+    } else if (val === 'centre') {
+      view.animate({center: ol.proj.fromLonLat([-6, 31]), zoom: 7, duration: 600});
+    } else if (val === 'sud') {
+      view.animate({center: ol.proj.fromLonLat([-8, 27]), zoom: 7, duration: 600});
+    } else {
+      view.animate({center: ol.proj.fromLonLat([-7, 30]), zoom: 5.8, duration: 600});
+    }
+  });
+
+  // ======== FOND DE CARTE ========
+  const basemapStandard = document.getElementById('basemapStandard');
+  const basemapSatellite = document.getElementById('basemapSatellite');
+
+  function setBasemap(mode) {
+    if (mode === 'standard') {
+      osmLayer.setVisible(true);
+      esriSatLayer.setVisible(false);
+      basemapStandard.classList.add('active');
+      basemapSatellite.classList.remove('active');
+    } else {
+      osmLayer.setVisible(false);
+      esriSatLayer.setVisible(true);
+      basemapSatellite.classList.add('active');
+      basemapStandard.classList.remove('active');
+    }
+  }
+  basemapStandard.addEventListener('click', () => setBasemap('standard'));
+  basemapSatellite.addEventListener('click', () => setBasemap('satellite'));
+
+  // ======== MODE CARTE / HEATMAP ========
+  const modeCarte = document.getElementById('modeCarte');
+  const modeHeatmap = document.getElementById('modeHeatmap');
+
+  function setMode(mode) {
+    if (mode === 'carte') {
+      wmsLayer.setOpacity(0.75);
+      modeCarte.classList.add('active');
+      modeHeatmap.classList.remove('active');
+    } else {
+      wmsLayer.setOpacity(0.45);
+      modeHeatmap.classList.add('active');
+      modeCarte.classList.remove('active');
+    }
+  }
+  modeCarte.addEventListener('click', () => setMode('carte'));
+  modeHeatmap.addEventListener('click', () => setMode('heatmap'));
+
+  // ======== BOUTONS TOOLBAR ========
+  document.getElementById('btnHome').addEventListener('click', () => {
+    map.getView().animate({center: ol.proj.fromLonLat([-7, 30]), zoom: 5.8, duration: 600});
+  });
+
+  document.getElementById('btnFullScreen').addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+
+  document.getElementById('btnExport').addEventListener('click', () => {
+    map.once('rendercomplete', function(event) {
+      const canvas = event.context.canvas;
+      const link = document.createElement('a');
+      link.href = canvas.toDataURL('image/png');
+      link.download = 'temperature_maroc.png';
+      link.click();
+    });
+    map.renderSync();
+  });
+</script>
+
+</body>
+</html>
